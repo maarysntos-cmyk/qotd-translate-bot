@@ -4,6 +4,37 @@ import os
 from dotenv import load_dotenv
 from deep_translator import GoogleTranslator
 
+from flask import Flask
+from threading import Thread
+
+
+# ==========================
+# KEEP ALIVE PARA O RENDER
+# ==========================
+
+app = Flask(__name__)
+
+@app.route("/")
+def home():
+    return "Bot online!"
+
+def run():
+    port = int(os.environ.get("PORT", 10000))
+    app.run(
+        host="0.0.0.0",
+        port=port
+    )
+
+def keep_alive():
+    thread = Thread(target=run)
+    thread.start()
+
+
+
+# ==========================
+# CONFIGURAÇÃO DO BOT
+# ==========================
+
 load_dotenv()
 
 TOKEN = os.getenv("TOKEN")
@@ -13,17 +44,17 @@ TOKEN = os.getenv("TOKEN")
 QOTD_BOT_ID = 713586207119900693
 
 
+
 # Configuração dos servidores
 SERVIDORES = {
 
-    # Servidor 1
     "servidor_1": {
         "original": 1530313089826947113,
         "portugues": 1530313164246356098,
         "espanhol": 1530313222081745037
     },
 
-    # Servidor 2
+
     "servidor_2": {
         "original": 1458222313525870719,
         "portugues": 1527038488774578250,
@@ -33,9 +64,15 @@ SERVIDORES = {
 }
 
 
+
+# ==========================
+# DISCORD
+# ==========================
+
 intents = discord.Intents.default()
 intents.message_content = True
 intents.messages = True
+
 
 bot = commands.Bot(
     command_prefix="!",
@@ -43,10 +80,19 @@ bot = commands.Bot(
 )
 
 
+
 @bot.event
 async def on_ready():
-    print(f"Bot conectado como {bot.user}")
 
+    print(
+        f"Bot conectado como {bot.user}"
+    )
+
+
+
+# ==========================
+# TRADUÇÃO
+# ==========================
 
 async def traduzir(texto, idioma):
 
@@ -54,6 +100,7 @@ async def traduzir(texto, idioma):
         return ""
 
     try:
+
         traducao = GoogleTranslator(
             source="auto",
             target=idioma
@@ -61,11 +108,21 @@ async def traduzir(texto, idioma):
 
         return traducao
 
+
     except Exception as e:
-        print("Erro na tradução:", e)
+
+        print(
+            "Erro na tradução:",
+            e
+        )
+
         return texto
 
 
+
+# ==========================
+# EMBED
+# ==========================
 
 def criar_embed(original, titulo, descricao):
 
@@ -76,30 +133,30 @@ def criar_embed(original, titulo, descricao):
     )
 
 
-    # Imagem principal
     if original.image:
+
         embed.set_image(
             url=original.image.url
         )
 
 
-    # Thumbnail
     if original.thumbnail:
+
         embed.set_thumbnail(
             url=original.thumbnail.url
         )
 
 
-    # Autor
     if original.author:
+
         embed.set_author(
             name=original.author.name,
             icon_url=original.author.icon_url
         )
 
 
-    # Rodapé
     if original.footer:
+
         embed.set_footer(
             text=original.footer.text
         )
@@ -109,41 +166,50 @@ def criar_embed(original, titulo, descricao):
 
 
 
+# ==========================
+# RECEBER QOTD
+# ==========================
+
 @bot.event
 async def on_message(message):
 
-    # Ignora mensagens do próprio bot
+
     if message.author == bot.user:
         return
 
 
-    # Aceita somente o bot QOTD
+
     if message.author.id != QOTD_BOT_ID:
         return
 
 
-    # Procura se a mensagem veio de algum canal configurado
+
     for servidor in SERVIDORES.values():
+
 
         if message.channel.id == servidor["original"]:
 
 
-            # Só trabalha com embeds
             if not message.embeds:
                 return
 
 
+
             original = message.embeds[0]
 
+
             titulo = original.title or ""
+
             descricao = original.description or ""
 
 
 
-            # Português
+            # PORTUGUÊS
+
             canal_pt = bot.get_channel(
                 servidor["portugues"]
             )
+
 
             if canal_pt:
 
@@ -168,10 +234,12 @@ async def on_message(message):
 
 
 
-            # Espanhol
+            # ESPANHOL
+
             canal_es = bot.get_channel(
                 servidor["espanhol"]
             )
+
 
             if canal_es:
 
@@ -195,11 +263,21 @@ async def on_message(message):
                 )
 
 
-            print("QOTD traduzido com sucesso!")
+
+            print(
+                "QOTD traduzido com sucesso!"
+            )
+
 
 
     await bot.process_commands(message)
 
 
+
+# ==========================
+# INICIAR
+# ==========================
+
+keep_alive()
 
 bot.run(TOKEN)
